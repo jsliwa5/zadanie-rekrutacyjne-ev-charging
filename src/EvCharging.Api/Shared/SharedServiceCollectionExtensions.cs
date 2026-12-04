@@ -39,7 +39,7 @@ public static class SharedServiceCollectionExtensions
         });
         services.AddExceptionHandler<GlobalExceptionHandler>();
 
-        services.AddValidatorsFromAssembly(typeof(AppDbContext).Assembly, includeInternalTypes: true);
+        services.AddValidatorsFromAssembly(typeof(AppDbContext).Assembly);
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>("database");

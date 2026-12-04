@@ -1,10 +1,12 @@
+using EvCharging.Modules.EnergyMix.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace EvCharging.Shared.Persistence;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
-    // Module DbSets will be registered here in Phase 3 (EnergyMix) and Phase 4 (Reservations).
+    public DbSet<GenerationMixSlot> GenerationMixSlots => Set<GenerationMixSlot>();
+    public DbSet<EnergyMixSyncState> EnergyMixSyncStates => Set<EnergyMixSyncState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
