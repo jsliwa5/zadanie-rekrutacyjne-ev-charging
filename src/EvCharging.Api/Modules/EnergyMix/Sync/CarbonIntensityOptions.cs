@@ -6,5 +6,5 @@ public sealed class CarbonIntensityOptions
 
     public string BaseUrl { get; init; } = "https://api.carbonintensity.org.uk/";
     public int CacheTtlMinutes { get; init; } = 30;
+    public int FailureCooldownMinutes { get; init; } = 2;
 }
-

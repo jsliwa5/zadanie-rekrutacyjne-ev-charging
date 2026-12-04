@@ -7,8 +7,8 @@ public sealed record EnergyMixForecastResponse(
 
 public sealed record DailyEnergyMixDto(
     DateOnly Date,
-    EnergyMixBreakdownDto AverageMix,
-    decimal CleanEnergyPercent,
+    EnergyMixBreakdownDto? AverageMix,
+    decimal? CleanEnergyPercent,
     int SlotsCount,
     int ExpectedSlotsCount,
     bool IsComplete);
@@ -23,4 +23,3 @@ public sealed record EnergyMixBreakdownDto(
     decimal Hydro,
     decimal Solar,
     decimal Wind);
-

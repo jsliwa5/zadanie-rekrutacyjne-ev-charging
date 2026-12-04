@@ -12,14 +12,11 @@ public sealed class GetForecastHandler(
     {
         var syncResult = await syncService.EnsureFreshDataAsync(cancellationToken);
 
-        var nowUtc = timeProvider.GetUtcNow().ToUniversalTime();
-        var todayMidnightUtc = new DateTimeOffset(nowUtc.Year, nowUtc.Month, nowUtc.Day, 0, 0, 0, TimeSpan.Zero);
-        var horizonEndUtc = todayMidnightUtc.AddDays(ForecastAggregator.ForecastDaysCount);
+        var (todayUk, todayStartUtc, horizonEndUtc) = UkCalendar.GetThreeDayWindowUtc(timeProvider.GetUtcNow());
 
-        var slots = await repository.GetSlotsAsync(todayMidnightUtc, horizonEndUtc, cancellationToken);
-        var days = ForecastAggregator.BuildThreeDayForecast(slots, DateOnly.FromDateTime(todayMidnightUtc.UtcDateTime));
+        var slots = await repository.GetSlotsAsync(todayStartUtc, horizonEndUtc, cancellationToken);
+        var days = ForecastAggregator.BuildThreeDayForecast(slots, todayUk);
 
         return new EnergyMixForecastResponse(days, syncResult.IsStale, syncResult.LastSyncedAtUtc);
     }
 }
-

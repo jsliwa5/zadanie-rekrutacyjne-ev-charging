@@ -29,6 +29,11 @@ public static class SharedServiceCollectionExtensions
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString));
 
+        services.Configure<RouteHandlerOptions>(options =>
+        {
+            options.ThrowOnBadRequest = true;
+        });
+
         services.AddProblemDetails(options =>
         {
             options.CustomizeProblemDetails = context =>
@@ -54,12 +59,6 @@ public static class SharedServiceCollectionExtensions
                 if (allowedOrigins.Length > 0)
                 {
                     policy.WithOrigins(allowedOrigins)
-                          .AllowAnyHeader()
-                          .AllowAnyMethod();
-                }
-                else
-                {
-                    policy.AllowAnyOrigin()
                           .AllowAnyHeader()
                           .AllowAnyMethod();
                 }

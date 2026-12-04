@@ -36,7 +36,7 @@ public sealed class GenerationMixSlot
         decimal hydro,
         decimal solar,
         decimal wind,
-        DateTimeOffset syncedAtUtc)
+        DateTimeOffset syncedAtUtc = default)
     {
         var cleanEnergyPercent = Math.Round(
             biomass + nuclear + hydro + wind + solar,
@@ -57,8 +57,7 @@ public sealed class GenerationMixSlot
             Solar = solar,
             Wind = wind,
             CleanEnergyPercent = cleanEnergyPercent,
-            SyncedAtUtc = syncedAtUtc.ToUniversalTime()
+            SyncedAtUtc = syncedAtUtc == default ? default : syncedAtUtc.ToUniversalTime()
         };
     }
 }
-

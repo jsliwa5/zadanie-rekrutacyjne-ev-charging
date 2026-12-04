@@ -1,7 +1,8 @@
 using EvCharging.Modules.EnergyMix.Contracts;
 using EvCharging.Modules.EnergyMix.Entities;
+using EvCharging.Modules.EnergyMix.Exceptions;
 
-namespace EvCharging.Modules.EnergyMix.Features.GetOptimalWindow;
+namespace EvCharging.Modules.EnergyMix;
 
 public static class SlidingWindowCalculator
 {
@@ -20,10 +21,7 @@ public static class SlidingWindowCalculator
     {
         if (durationHours is < MinDurationHours or > MaxDurationHours)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(durationHours),
-                durationHours,
-                $"DurationHours must be between {MinDurationHours} and {MaxDurationHours}.");
+            throw new InvalidChargingDurationException(durationHours);
         }
 
         var requiredSlots = durationHours * 2;

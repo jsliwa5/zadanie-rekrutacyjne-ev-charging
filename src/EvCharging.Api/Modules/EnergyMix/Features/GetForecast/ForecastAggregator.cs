@@ -4,30 +4,29 @@ namespace EvCharging.Modules.EnergyMix.Features.GetForecast;
 
 public static class ForecastAggregator
 {
-    public const int ExpectedSlotsPerDay = 48;
-    public const int ForecastDaysCount = 3;
-
     public static IReadOnlyList<DailyEnergyMixDto> BuildThreeDayForecast(
         IReadOnlyList<GenerationMixSlot> slots,
-        DateOnly startDateUtc)
+        DateOnly startDateUk)
     {
         var slotsByDate = slots
-            .GroupBy(s => DateOnly.FromDateTime(s.FromUtc.UtcDateTime))
+            .GroupBy(s => UkCalendar.GetUkDate(s.FromUtc))
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        var days = new List<DailyEnergyMixDto>(ForecastDaysCount);
+        var days = new List<DailyEnergyMixDto>(UkCalendar.ForecastDaysCount);
 
-        for (var offset = 0; offset < ForecastDaysCount; offset++)
+        for (var offset = 0; offset < UkCalendar.ForecastDaysCount; offset++)
         {
-            var date = startDateUtc.AddDays(offset);
+            var date = startDateUk.AddDays(offset);
+            var expectedSlots = UkCalendar.GetExpectedSlotsForDay(date);
+
             if (!slotsByDate.TryGetValue(date, out var daySlots) || daySlots.Count == 0)
             {
                 days.Add(new DailyEnergyMixDto(
                     Date: date,
-                    AverageMix: new EnergyMixBreakdownDto(0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m),
-                    CleanEnergyPercent: 0m,
+                    AverageMix: null,
+                    CleanEnergyPercent: null,
                     SlotsCount: 0,
-                    ExpectedSlotsCount: ExpectedSlotsPerDay,
+                    ExpectedSlotsCount: expectedSlots,
                     IsComplete: false));
                 continue;
             }
@@ -50,8 +49,8 @@ public static class ForecastAggregator
                 AverageMix: averageMix,
                 CleanEnergyPercent: cleanEnergyPercent,
                 SlotsCount: daySlots.Count,
-                ExpectedSlotsCount: ExpectedSlotsPerDay,
-                IsComplete: daySlots.Count == ExpectedSlotsPerDay));
+                ExpectedSlotsCount: expectedSlots,
+                IsComplete: daySlots.Count == expectedSlots));
         }
 
         return days;
@@ -60,4 +59,3 @@ public static class ForecastAggregator
     private static decimal RoundAvg(List<GenerationMixSlot> slots, Func<GenerationMixSlot, decimal> selector) =>
         Math.Round(slots.Average(selector), 2, MidpointRounding.AwayFromZero);
 }
-

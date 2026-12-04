@@ -10,17 +10,4 @@ public sealed class EnergyMixSyncState
     public string? LastError { get; private set; }
 
     private EnergyMixSyncState() { } // EF Core
-
-    public static EnergyMixSyncState Create(
-        DateTimeOffset? lastSuccessfulSyncUtc,
-        DateTimeOffset? lastAttemptUtc,
-        string? lastError = null) =>
-        new()
-        {
-            Id = SingletonId,
-            LastSuccessfulSyncUtc = lastSuccessfulSyncUtc?.ToUniversalTime(),
-            LastAttemptUtc = lastAttemptUtc?.ToUniversalTime(),
-            LastError = lastError
-        };
 }
-

@@ -1,21 +1,18 @@
-using EvCharging.Shared.Validation;
-
 namespace EvCharging.Modules.EnergyMix.Features.GetOptimalWindow;
 
 public static class GetOptimalWindowEndpoint
 {
     public static RouteHandlerBuilder MapGetOptimalWindowEndpoint(this RouteGroupBuilder group) =>
         group.MapGet("/optimal-window", async (
-                [AsParameters] GetOptimalWindowQuery query,
+                int durationHours,
                 GetOptimalWindowHandler handler,
                 CancellationToken cancellationToken) =>
-            TypedResults.Ok(await handler.HandleAsync(query, cancellationToken)))
-            .WithRequestValidation<GetOptimalWindowQuery>()
+            TypedResults.Ok(await handler.HandleAsync(durationHours, cancellationToken)))
             .WithName("GetOptimalChargingWindow")
             .WithSummary("Find cleanest continuous charging window")
             .WithDescription("Finds the cleanest continuous charging window of 1 to 6 full hours across the available forecast horizon (may span midnight, skips time gaps).")
             .Produces<OptimalWindowResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 }
-

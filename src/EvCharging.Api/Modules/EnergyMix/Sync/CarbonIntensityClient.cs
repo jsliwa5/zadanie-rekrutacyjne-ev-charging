@@ -5,9 +5,7 @@ using EvCharging.Modules.EnergyMix.Entities;
 
 namespace EvCharging.Modules.EnergyMix.Sync;
 
-public sealed class CarbonIntensityClient(
-    HttpClient httpClient,
-    TimeProvider timeProvider) : ICarbonIntensityClient
+public sealed class CarbonIntensityClient(HttpClient httpClient) : ICarbonIntensityClient
 {
     public async Task<IReadOnlyList<GenerationMixSlot>> GetGenerationMixAsync(
         DateTimeOffset fromUtc,
@@ -26,7 +24,6 @@ public sealed class CarbonIntensityClient(
             return [];
         }
 
-        var syncedAtUtc = timeProvider.GetUtcNow().ToUniversalTime();
         var slots = new List<GenerationMixSlot>(response.Data.Count);
 
         foreach (var item in response.Data)
@@ -66,8 +63,7 @@ public sealed class CarbonIntensityClient(
                 other,
                 hydro,
                 solar,
-                wind,
-                syncedAtUtc));
+                wind));
         }
 
         return slots;
@@ -85,4 +81,3 @@ public sealed class CarbonIntensityClient(
         [property: JsonPropertyName("fuel")] string? Fuel,
         [property: JsonPropertyName("perc")] decimal Perc);
 }
-

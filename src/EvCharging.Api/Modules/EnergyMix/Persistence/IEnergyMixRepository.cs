@@ -11,7 +11,10 @@ public interface IEnergyMixRepository
 
     Task<EnergyMixSyncState?> GetSyncStateAsync(CancellationToken cancellationToken = default);
 
-    Task<bool> HasAnySlotsAsync(CancellationToken cancellationToken = default);
+    Task<bool> HasSlotsInRangeAsync(
+        DateTimeOffset fromInclusiveUtc,
+        DateTimeOffset toExclusiveUtc,
+        CancellationToken cancellationToken = default);
 
     Task UpsertSlotsAndCleanupAsync(
         IReadOnlyCollection<GenerationMixSlot> slots,
@@ -24,4 +27,3 @@ public interface IEnergyMixRepository
         string error,
         CancellationToken cancellationToken = default);
 }
-

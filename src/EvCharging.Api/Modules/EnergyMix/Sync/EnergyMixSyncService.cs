@@ -15,38 +15,37 @@ public sealed class EnergyMixSyncService(
 {
     public async Task<EnergyMixSyncResult> EnsureFreshDataAsync(CancellationToken cancellationToken = default)
     {
-        var nowUtc = timeProvider.GetUtcNow().ToUniversalTime();
         var cacheTtl = TimeSpan.FromMinutes(Math.Max(1, options.Value.CacheTtlMinutes));
+        var failureCooldown = TimeSpan.FromMinutes(Math.Max(0, options.Value.FailureCooldownMinutes));
 
-        var syncState = await repository.GetSyncStateAsync(cancellationToken);
-        if (IsFresh(syncState, nowUtc, cacheTtl) && await repository.HasAnySlotsAsync(cancellationToken))
+        var fastPath = await TryResolveFromCacheAsync(cacheTtl, failureCooldown, cancellationToken);
+        if (fastPath is not null)
         {
-            return new EnergyMixSyncResult(IsStale: false, syncState!.LastSuccessfulSyncUtc);
+            return fastPath;
         }
 
         await syncLock.Semaphore.WaitAsync(cancellationToken);
         try
         {
-            nowUtc = timeProvider.GetUtcNow().ToUniversalTime();
-            syncState = await repository.GetSyncStateAsync(cancellationToken);
-
-            if (IsFresh(syncState, nowUtc, cacheTtl) && await repository.HasAnySlotsAsync(cancellationToken))
+            var doubleCheck = await TryResolveFromCacheAsync(cacheTtl, failureCooldown, cancellationToken);
+            if (doubleCheck is not null)
             {
-                return new EnergyMixSyncResult(IsStale: false, syncState!.LastSuccessfulSyncUtc);
+                return doubleCheck;
             }
 
-            var todayMidnightUtc = new DateTimeOffset(nowUtc.Year, nowUtc.Month, nowUtc.Day, 0, 0, 0, TimeSpan.Zero);
-            var horizonEndUtc = todayMidnightUtc.AddDays(3);
+            var nowUtc = timeProvider.GetUtcNow();
+            var (_, todayStartUtc, horizonEndUtc) = UkCalendar.GetThreeDayWindowUtc(nowUtc);
+            var syncState = await repository.GetSyncStateAsync(cancellationToken);
 
             try
             {
                 var fetchedSlots = await carbonIntensityClient.GetGenerationMixAsync(
-                    todayMidnightUtc,
+                    todayStartUtc,
                     horizonEndUtc,
                     cancellationToken);
 
                 var validSlots = fetchedSlots
-                    .Where(s => s.FromUtc >= todayMidnightUtc && s.FromUtc < horizonEndUtc)
+                    .Where(s => s.FromUtc >= todayStartUtc && s.FromUtc < horizonEndUtc)
                     .GroupBy(s => s.FromUtc)
                     .Select(g => g.Last())
                     .ToList();
@@ -56,12 +55,12 @@ public sealed class EnergyMixSyncService(
                     throw new InvalidOperationException("Carbon Intensity API returned no generation mix slots for the requested range.");
                 }
 
-                await repository.UpsertSlotsAndCleanupAsync(validSlots, todayMidnightUtc, nowUtc, cancellationToken);
+                await repository.UpsertSlotsAndCleanupAsync(validSlots, todayStartUtc, nowUtc, cancellationToken);
 
                 logger.LogInformation(
-                    "Synchronized {SlotCount} generation mix slots from UK Carbon Intensity API (cutoff: {CutoffUtc}).",
+                    "Synchronized {SlotCount} generation mix slots from UK Carbon Intensity API (UK day cutoff: {CutoffUtc}).",
                     validSlots.Count,
-                    todayMidnightUtc);
+                    todayStartUtc);
 
                 return new EnergyMixSyncResult(IsStale: false, LastSyncedAtUtc: nowUtc);
             }
@@ -71,7 +70,7 @@ public sealed class EnergyMixSyncService(
 
                 await TryRecordFailedAttemptAsync(nowUtc, ex.Message, cancellationToken);
 
-                if (await repository.HasAnySlotsAsync(cancellationToken))
+                if (await repository.HasSlotsInRangeAsync(todayStartUtc, horizonEndUtc, cancellationToken))
                 {
                     return new EnergyMixSyncResult(IsStale: true, syncState?.LastSuccessfulSyncUtc);
                 }
@@ -85,8 +84,47 @@ public sealed class EnergyMixSyncService(
         }
     }
 
-    private static bool IsFresh(EnergyMixSyncState? syncState, DateTimeOffset nowUtc, TimeSpan cacheTtl) =>
-        syncState?.LastSuccessfulSyncUtc is { } lastSync && nowUtc - lastSync < cacheTtl;
+    private async Task<EnergyMixSyncResult?> TryResolveFromCacheAsync(
+        TimeSpan cacheTtl,
+        TimeSpan failureCooldown,
+        CancellationToken cancellationToken)
+    {
+        var nowUtc = timeProvider.GetUtcNow();
+        var (todayUk, todayStartUtc, horizonEndUtc) = UkCalendar.GetThreeDayWindowUtc(nowUtc);
+        var syncState = await repository.GetSyncStateAsync(cancellationToken);
+
+        if (IsFresh(syncState, nowUtc, todayUk, cacheTtl) &&
+            await repository.HasSlotsInRangeAsync(todayStartUtc, horizonEndUtc, cancellationToken))
+        {
+            return new EnergyMixSyncResult(IsStale: false, syncState!.LastSuccessfulSyncUtc);
+        }
+
+        if (IsInFailureCooldown(syncState, nowUtc, failureCooldown) &&
+            await repository.HasSlotsInRangeAsync(todayStartUtc, horizonEndUtc, cancellationToken))
+        {
+            return new EnergyMixSyncResult(IsStale: true, syncState!.LastSuccessfulSyncUtc);
+        }
+
+        return null;
+    }
+
+    private static bool IsFresh(
+        EnergyMixSyncState? syncState,
+        DateTimeOffset nowUtc,
+        DateOnly todayUk,
+        TimeSpan cacheTtl) =>
+        syncState?.LastSuccessfulSyncUtc is { } lastSync &&
+        nowUtc - lastSync < cacheTtl &&
+        UkCalendar.GetUkDate(lastSync) == todayUk;
+
+    private static bool IsInFailureCooldown(
+        EnergyMixSyncState? syncState,
+        DateTimeOffset nowUtc,
+        TimeSpan failureCooldown) =>
+        failureCooldown > TimeSpan.Zero &&
+        !string.IsNullOrEmpty(syncState?.LastError) &&
+        syncState.LastAttemptUtc is { } lastAttempt &&
+        nowUtc - lastAttempt < failureCooldown;
 
     private async Task TryRecordFailedAttemptAsync(
         DateTimeOffset attemptAtUtc,
@@ -103,4 +141,3 @@ public sealed class EnergyMixSyncService(
         }
     }
 }
-
