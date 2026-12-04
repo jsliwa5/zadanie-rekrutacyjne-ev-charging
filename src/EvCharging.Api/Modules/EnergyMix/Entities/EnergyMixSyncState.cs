@@ -4,10 +4,8 @@ public sealed class EnergyMixSyncState
 {
     public const int SingletonId = 1;
 
-    public int Id { get; private set; } = SingletonId;
-    public DateTimeOffset? LastSuccessfulSyncUtc { get; private set; }
-    public DateTimeOffset? LastAttemptUtc { get; private set; }
-    public string? LastError { get; private set; }
-
-    private EnergyMixSyncState() { } // EF Core
+    public int Id { get; init; } = SingletonId;
+    public DateTimeOffset? LastSuccessfulSyncUtc { get; init; }
+    public DateTimeOffset? LastAttemptUtc { get; init; }
+    public string? LastError { get; init; }
 }

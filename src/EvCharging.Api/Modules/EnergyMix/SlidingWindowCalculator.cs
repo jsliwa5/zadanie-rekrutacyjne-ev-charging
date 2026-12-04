@@ -11,10 +11,6 @@ public static class SlidingWindowCalculator
 
     private static readonly TimeSpan ExpectedSlotDuration = TimeSpan.FromMinutes(30);
 
-    /// <summary>
-    /// Computes all continuous candidate windows of length <paramref name="durationHours"/> (N = H * 2 slots)
-    /// in O(S) time, preserving chronological order without sorting and skipping windows with time gaps.
-    /// </summary>
     public static IReadOnlyList<CandidateChargingWindow> CalculateCandidateWindows(
         IReadOnlyList<GenerationMixSlot> orderedSlots,
         int durationHours)
@@ -38,6 +34,8 @@ public static class SlidingWindowCalculator
         {
             var current = orderedSlots[i];
 
+
+            //no windows can be created
             if (current.ToUtc - current.FromUtc != ExpectedSlotDuration)
             {
                 contiguousCount = 0;
@@ -45,6 +43,7 @@ public static class SlidingWindowCalculator
                 continue;
             }
 
+            //damaged data - the interval isnt exactly as expected (30m)
             if (contiguousCount > 0 && current.FromUtc != orderedSlots[i - 1].ToUtc)
             {
                 contiguousCount = 1;

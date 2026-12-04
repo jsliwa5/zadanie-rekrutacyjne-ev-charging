@@ -80,8 +80,8 @@ public sealed class EfEnergyMixRepository(AppDbContext dbContext) : IEnergyMixRe
             var slotList = slots as IList<GenerationMixSlot> ?? slots.ToList();
             var parameters = new object[]
             {
-                CreateArrayParam("@from_utc", NpgsqlDbType.TimestampTz, slotList.Select(s => s.FromUtc).ToArray()),
-                CreateArrayParam("@to_utc", NpgsqlDbType.TimestampTz, slotList.Select(s => s.ToUtc).ToArray()),
+                CreateArrayParam("@from_utc", NpgsqlDbType.TimestampTz, slotList.Select(s => s.FromUtc.ToUniversalTime()).ToArray()),
+                CreateArrayParam("@to_utc", NpgsqlDbType.TimestampTz, slotList.Select(s => s.ToUtc.ToUniversalTime()).ToArray()),
                 CreateArrayParam("@biomass", NpgsqlDbType.Numeric, slotList.Select(s => s.Biomass).ToArray()),
                 CreateArrayParam("@coal", NpgsqlDbType.Numeric, slotList.Select(s => s.Coal).ToArray()),
                 CreateArrayParam("@imports", NpgsqlDbType.Numeric, slotList.Select(s => s.Imports).ToArray()),
