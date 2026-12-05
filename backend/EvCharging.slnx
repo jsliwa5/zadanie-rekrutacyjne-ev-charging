@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/EvCharging.Api/EvCharging.Api.csproj" />
+  <Project Path="tests/EvCharging.Tests/EvCharging.Tests.csproj" />
+</Solution>
+

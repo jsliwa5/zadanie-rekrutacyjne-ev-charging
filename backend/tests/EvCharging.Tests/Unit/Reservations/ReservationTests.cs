@@ -64,6 +64,17 @@ public sealed class ReservationTests
             () => Reservation.Create(ChargerId, pastStart, durationHours: 1, NowUtc));
     }
 
+    [Fact]
+    public void Create_MoreThan14DaysInAdvance_ThrowsInvalidReservationException()
+    {
+        var exactBoundary = Reservation.Create(ChargerId, NowUtc.AddDays(14), durationHours: 1, NowUtc);
+        Assert.Equal(NowUtc.AddDays(14), exactBoundary.StartUtc);
+
+        var tooFarStart = NowUtc.AddDays(14).AddMinutes(30);
+        Assert.Throws<InvalidReservationException>(
+            () => Reservation.Create(ChargerId, tooFarStart, durationHours: 1, NowUtc));
+    }
+
     [Theory]
     [InlineData(10, 0, 12, 0, false)] // back-to-back before [12:00, 14:00)
     [InlineData(14, 0, 16, 0, false)] // back-to-back after [12:00, 14:00)

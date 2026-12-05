@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* Clean custom Leaflet divIcon markers without default white box */
+.ev-map-marker {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-container {
+  font-family: inherit;
+  z-index: 0;
+}
+

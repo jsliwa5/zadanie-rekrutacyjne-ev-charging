@@ -15,6 +15,8 @@ public sealed class CreateReservationRequestValidator : AbstractValidator<Create
             .NotEmpty()
             .Must(startUtc => startUtc.ToUniversalTime() >= timeProvider.GetUtcNow())
             .WithMessage("Reservation start time cannot be in the past.")
+            .Must(startUtc => startUtc.ToUniversalTime() <= timeProvider.GetUtcNow().AddDays(Reservation.MaxAdvanceDays))
+            .WithMessage($"Reservation start time cannot be more than {Reservation.MaxAdvanceDays} days in advance.")
             .Must(Reservation.IsAlignedToSlot)
             .WithMessage($"Reservation start time must be aligned to {Reservation.SlotAlignmentMinutes}-minute intervals (:00 or :30).");
 

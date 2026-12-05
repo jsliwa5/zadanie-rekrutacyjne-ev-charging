@@ -6,6 +6,7 @@ public sealed class Reservation
 {
     public const int MinDurationHours = 1;
     public const int MaxDurationHours = 6;
+    public const int MaxAdvanceDays = 14;
     public const int SlotAlignmentMinutes = 30;
     private const long SlotAlignmentTicks = SlotAlignmentMinutes * TimeSpan.TicksPerMinute;
 
@@ -51,6 +52,12 @@ public sealed class Reservation
         if (normalizedStart < normalizedNow)
         {
             throw new InvalidReservationException("Reservation start time cannot be in the past.");
+        }
+
+        if (normalizedStart > normalizedNow.AddDays(MaxAdvanceDays))
+        {
+            throw new InvalidReservationException(
+                $"Reservation start time cannot be more than {MaxAdvanceDays} days in advance.");
         }
 
         if (!IsAlignedToSlot(normalizedStart))
