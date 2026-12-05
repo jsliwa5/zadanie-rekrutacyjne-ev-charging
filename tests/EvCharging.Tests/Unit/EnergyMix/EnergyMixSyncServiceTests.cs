@@ -230,6 +230,29 @@ public sealed class EnergyMixSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task EnsureFreshDataAsync_DuringFailureCooldownWithColdCache_ThrowsImmediatelyWithoutCallingApi()
+    {
+        var nowUtc = _timeProvider.GetUtcNow();
+        var lastFailedAttempt = nowUtc.AddMinutes(-1); // within 2-minute cooldown
+
+        _repository.GetSyncStateAsync(Arg.Any<CancellationToken>())
+            .Returns(new EnergyMixSyncState
+            {
+                LastSuccessfulSyncUtc = null,
+                LastAttemptUtc = lastFailedAttempt,
+                LastError = "Timeout"
+            });
+        _repository.HasSlotsInRangeAsync(Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        await Assert.ThrowsAsync<EnergyMixUnavailableException>(
+            () => CreateSut(failureCooldownMinutes: 2).EnsureFreshDataAsync());
+
+        await _client.DidNotReceive().GetGenerationMixAsync(
+            Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task EnsureFreshDataAsync_AfterFailureCooldownExpires_RetriesApiAndRecovers()
     {
         var nowUtc = _timeProvider.GetUtcNow();

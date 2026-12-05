@@ -18,7 +18,7 @@ public sealed class GetOptimalWindowHandler(IEnergyMixQueryService energyMixQuer
             bestWindow.StartUtc,
             bestWindow.EndUtc,
             durationHours,
-            bestWindow.AverageCleanEnergyPercent,
+            Math.Round(bestWindow.AverageCleanEnergyPercent, 2, MidpointRounding.AwayFromZero),
             candidateResult.IsStale,
             candidateResult.LastSyncedAtUtc);
     }

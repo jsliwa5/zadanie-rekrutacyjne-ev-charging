@@ -1,6 +1,7 @@
 using EvCharging.Shared.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace EvCharging.Shared.Middleware;
 
@@ -8,6 +9,8 @@ public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
+    private const string DefaultProblemType = "about:blank";
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
@@ -21,7 +24,6 @@ public sealed class GlobalExceptionHandler(
                 httpContext,
                 appException,
                 appException.StatusCode,
-                appException.GetType().Name,
                 appException.Title,
                 appException.Message,
                 appException.ErrorCode);
@@ -31,13 +33,29 @@ public sealed class GlobalExceptionHandler(
         {
             logger.LogWarning(badRequestException, "Bad HTTP request: {Message}", badRequestException.Message);
 
+            var statusCode = badRequestException.StatusCode is >= 400 and < 500
+                ? badRequestException.StatusCode
+                : StatusCodes.Status400BadRequest;
+
+            var title = ReasonPhrases.GetReasonPhrase(statusCode);
+            if (string.IsNullOrEmpty(title))
+            {
+                title = "Bad Request";
+            }
+
+            var detail = statusCode switch
+            {
+                StatusCodes.Status415UnsupportedMediaType => "The request media type is not supported.",
+                StatusCodes.Status413PayloadTooLarge => "The request payload is too large.",
+                _ => "The request payload or query parameters are invalid."
+            };
+
             return await WriteProblemAsync(
                 httpContext,
                 badRequestException,
-                StatusCodes.Status400BadRequest,
-                "BadHttpRequest",
-                "Bad Request",
-                badRequestException.Message,
+                statusCode,
+                title,
+                detail,
                 "invalid_request");
         }
 
@@ -47,17 +65,15 @@ public sealed class GlobalExceptionHandler(
             httpContext,
             exception,
             StatusCodes.Status500InternalServerError,
-            "InternalServerError",
             "Internal Server Error",
             "An unexpected error occurred on the server.",
-            null);
+            "internal_server_error");
     }
 
     private ValueTask<bool> WriteProblemAsync(
         HttpContext httpContext,
         Exception exception,
         int statusCode,
-        string type,
         string title,
         string detail,
         string? errorCode)
@@ -65,7 +81,7 @@ public sealed class GlobalExceptionHandler(
         var problemDetails = new ProblemDetails
         {
             Status = statusCode,
-            Type = type,
+            Type = DefaultProblemType,
             Title = title,
             Detail = detail
         };

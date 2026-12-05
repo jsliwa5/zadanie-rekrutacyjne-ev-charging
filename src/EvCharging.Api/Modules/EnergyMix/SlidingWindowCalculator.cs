@@ -9,8 +9,6 @@ public static class SlidingWindowCalculator
     public const int MinDurationHours = 1;
     public const int MaxDurationHours = 6;
 
-    private static readonly TimeSpan ExpectedSlotDuration = TimeSpan.FromMinutes(30);
-
     public static IReadOnlyList<CandidateChargingWindow> CalculateCandidateWindows(
         IReadOnlyList<GenerationMixSlot> orderedSlots,
         int durationHours)
@@ -34,16 +32,7 @@ public static class SlidingWindowCalculator
         {
             var current = orderedSlots[i];
 
-
-            //no windows can be created
-            if (current.ToUtc - current.FromUtc != ExpectedSlotDuration)
-            {
-                contiguousCount = 0;
-                runningCleanSum = 0m;
-                continue;
-            }
-
-            //damaged data - the interval isnt exactly as expected (30m)
+            // Gap in forecast data — restart the sliding window at the current slot.
             if (contiguousCount > 0 && current.FromUtc != orderedSlots[i - 1].ToUtc)
             {
                 contiguousCount = 1;
@@ -64,10 +53,7 @@ public static class SlidingWindowCalculator
             if (contiguousCount == requiredSlots)
             {
                 var windowStart = orderedSlots[i - requiredSlots + 1].FromUtc;
-                var averageCleanPercent = Math.Round(
-                    runningCleanSum / requiredSlots,
-                    2,
-                    MidpointRounding.AwayFromZero);
+                var averageCleanPercent = runningCleanSum / requiredSlots;
 
                 candidates.Add(new CandidateChargingWindow(windowStart, current.ToUtc, averageCleanPercent));
             }

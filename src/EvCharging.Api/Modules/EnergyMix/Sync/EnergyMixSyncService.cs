@@ -99,10 +99,14 @@ public sealed class EnergyMixSyncService(
             return new EnergyMixSyncResult(IsStale: false, syncState!.LastSuccessfulSyncUtc);
         }
 
-        if (IsInFailureCooldown(syncState, nowUtc, failureCooldown) &&
-            await repository.HasSlotsInRangeAsync(todayStartUtc, horizonEndUtc, cancellationToken))
+        if (IsInFailureCooldown(syncState, nowUtc, failureCooldown))
         {
-            return new EnergyMixSyncResult(IsStale: true, syncState!.LastSuccessfulSyncUtc);
+            if (await repository.HasSlotsInRangeAsync(todayStartUtc, horizonEndUtc, cancellationToken))
+            {
+                return new EnergyMixSyncResult(IsStale: true, syncState!.LastSuccessfulSyncUtc);
+            }
+
+            throw new EnergyMixUnavailableException();
         }
 
         return null;

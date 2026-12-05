@@ -32,17 +32,14 @@ public sealed class GenerationMixSlotTests
     {
         var fromBst = new DateTimeOffset(2026, 7, 10, 13, 0, 0, TimeSpan.FromHours(1));
         var toBst = new DateTimeOffset(2026, 7, 10, 13, 30, 0, TimeSpan.FromHours(1));
-        var syncedOffset = new DateTimeOffset(2026, 7, 10, 14, 0, 0, TimeSpan.FromHours(2));
 
         var slot = GenerationMixSlot.Create(
-            fromBst, toBst, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 100m, syncedOffset);
+            fromBst, toBst, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 100m);
 
         Assert.Equal(TimeSpan.Zero, slot.FromUtc.Offset);
         Assert.Equal(TimeSpan.Zero, slot.ToUtc.Offset);
-        Assert.Equal(TimeSpan.Zero, slot.SyncedAtUtc.Offset);
         Assert.Equal(new DateTimeOffset(2026, 7, 10, 12, 0, 0, TimeSpan.Zero), slot.FromUtc);
         Assert.Equal(new DateTimeOffset(2026, 7, 10, 12, 30, 0, TimeSpan.Zero), slot.ToUtc);
-        Assert.Equal(new DateTimeOffset(2026, 7, 10, 12, 0, 0, TimeSpan.Zero), slot.SyncedAtUtc);
     }
 }
 

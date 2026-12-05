@@ -51,7 +51,11 @@ public static class SharedServiceCollectionExtensions
 
         services.AddOpenApi();
 
-        var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        var allowedOrigins = (configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+            .Where(origin => !string.IsNullOrWhiteSpace(origin))
+            .Select(origin => origin.Trim().TrimEnd('/'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         services.AddCors(options =>
         {
             options.AddPolicy(CorsPolicyName, policy =>

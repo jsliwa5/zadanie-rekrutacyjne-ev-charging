@@ -21,13 +21,18 @@ public sealed class ValidationFilter<TRequest> : IEndpointFilter
             return TypedResults.Problem(
                 title: "Bad Request",
                 detail: $"Expected request payload of type '{typeof(TRequest).Name}'.",
-                statusCode: StatusCodes.Status400BadRequest);
+                statusCode: StatusCodes.Status400BadRequest,
+                type: "about:blank",
+                extensions: new Dictionary<string, object?> { ["errorCode"] = "invalid_request" });
         }
 
         var validationResult = await validator.ValidateAsync(request, context.HttpContext.RequestAborted);
         if (!validationResult.IsValid)
         {
-            return TypedResults.ValidationProblem(validationResult.ToDictionary());
+            return TypedResults.ValidationProblem(
+                validationResult.ToDictionary(),
+                type: "about:blank",
+                extensions: new Dictionary<string, object?> { ["errorCode"] = "validation_failed" });
         }
 
         return await next(context);

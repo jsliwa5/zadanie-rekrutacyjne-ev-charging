@@ -30,10 +30,6 @@ public sealed class GenerationMixSlotConfiguration : IEntityTypeConfiguration<Ge
         builder.Property(x => x.Solar).HasColumnName("solar").HasPrecision(5, 2);
         builder.Property(x => x.Wind).HasColumnName("wind").HasPrecision(5, 2);
         builder.Property(x => x.CleanEnergyPercent).HasColumnName("clean_energy_percent").HasPrecision(5, 2);
-
-        builder.Property(x => x.SyncedAtUtc)
-            .HasColumnName("synced_at_utc")
-            .IsRequired();
     }
 }
 

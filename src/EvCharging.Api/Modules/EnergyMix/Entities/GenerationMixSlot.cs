@@ -20,8 +20,6 @@ public sealed class GenerationMixSlot
     /// </summary>
     public decimal CleanEnergyPercent { get; private set; }
 
-    public DateTimeOffset SyncedAtUtc { get; private set; }
-
     private GenerationMixSlot() { } // EF Core
 
     public static GenerationMixSlot Create(
@@ -35,8 +33,7 @@ public sealed class GenerationMixSlot
         decimal other,
         decimal hydro,
         decimal solar,
-        decimal wind,
-        DateTimeOffset syncedAtUtc = default)
+        decimal wind)
     {
         var cleanEnergyPercent = Math.Round(
             biomass + nuclear + hydro + wind + solar,
@@ -56,8 +53,7 @@ public sealed class GenerationMixSlot
             Hydro = hydro,
             Solar = solar,
             Wind = wind,
-            CleanEnergyPercent = cleanEnergyPercent,
-            SyncedAtUtc = syncedAtUtc == default ? default : syncedAtUtc.ToUniversalTime()
+            CleanEnergyPercent = cleanEnergyPercent
         };
     }
 }

@@ -10,9 +10,9 @@ public sealed class EfEnergyMixRepository(AppDbContext dbContext) : IEnergyMixRe
 {
     private const string BatchUpsertSql = """
         INSERT INTO generation_mix_slots (
-            from_utc, to_utc, biomass, coal, imports, gas, nuclear, other, hydro, solar, wind, clean_energy_percent, synced_at_utc
+            from_utc, to_utc, biomass, coal, imports, gas, nuclear, other, hydro, solar, wind, clean_energy_percent
         )
-        SELECT u.from_utc, u.to_utc, u.biomass, u.coal, u.imports, u.gas, u.nuclear, u.other, u.hydro, u.solar, u.wind, u.clean_energy_percent, @synced_at_utc
+        SELECT u.from_utc, u.to_utc, u.biomass, u.coal, u.imports, u.gas, u.nuclear, u.other, u.hydro, u.solar, u.wind, u.clean_energy_percent
         FROM unnest(
             @from_utc, @to_utc, @biomass, @coal, @imports, @gas, @nuclear, @other, @hydro, @solar, @wind, @clean_energy_percent
         ) AS u(from_utc, to_utc, biomass, coal, imports, gas, nuclear, other, hydro, solar, wind, clean_energy_percent)
@@ -27,8 +27,7 @@ public sealed class EfEnergyMixRepository(AppDbContext dbContext) : IEnergyMixRe
             hydro = EXCLUDED.hydro,
             solar = EXCLUDED.solar,
             wind = EXCLUDED.wind,
-            clean_energy_percent = EXCLUDED.clean_energy_percent,
-            synced_at_utc = EXCLUDED.synced_at_utc
+            clean_energy_percent = EXCLUDED.clean_energy_percent
         """;
 
     public async Task<IReadOnlyList<GenerationMixSlot>> GetSlotsAsync(
@@ -91,8 +90,7 @@ public sealed class EfEnergyMixRepository(AppDbContext dbContext) : IEnergyMixRe
                 CreateArrayParam("@hydro", NpgsqlDbType.Numeric, slotList.Select(s => s.Hydro).ToArray()),
                 CreateArrayParam("@solar", NpgsqlDbType.Numeric, slotList.Select(s => s.Solar).ToArray()),
                 CreateArrayParam("@wind", NpgsqlDbType.Numeric, slotList.Select(s => s.Wind).ToArray()),
-                CreateArrayParam("@clean_energy_percent", NpgsqlDbType.Numeric, slotList.Select(s => s.CleanEnergyPercent).ToArray()),
-                new NpgsqlParameter("@synced_at_utc", NpgsqlDbType.TimestampTz) { Value = syncedAt }
+                CreateArrayParam("@clean_energy_percent", NpgsqlDbType.Numeric, slotList.Select(s => s.CleanEnergyPercent).ToArray())
             };
 
             await dbContext.Database.ExecuteSqlRawAsync(BatchUpsertSql, parameters, cancellationToken);

@@ -111,22 +111,19 @@ public sealed class SlidingWindowCalculatorTests
     }
 
     [Fact]
-    public void CalculateCandidateWindows_WithNon30MinuteSlot_ResetsContiguity()
+    public void CalculateCandidateWindows_PreservesUnroundedAveragePrecision()
     {
-        var slots = new List<GenerationMixSlot>
-        {
-            CreateSlot(BaseTime, BaseTime.AddMinutes(30), 60m),
-            CreateSlot(BaseTime.AddMinutes(30), BaseTime.AddMinutes(45), 90m), // invalid 15-min slot
-            CreateSlot(BaseTime.AddMinutes(45), BaseTime.AddMinutes(75), 80m),
-            CreateSlot(BaseTime.AddMinutes(75), BaseTime.AddMinutes(105), 100m)
-        };
+        // Window 1: sum = 300.10 -> avg = 50.016666...
+        // Window 2: sum = 300.14 -> avg = 50.023333...
+        // Both round to 50.02, but exact averages preserve the true winner.
+        var slots = CreateContiguousSlots(BaseTime, 50.00m, 50.00m, 50.00m, 50.00m, 50.00m, 50.10m, 50.04m);
 
-        var windows = SlidingWindowCalculator.CalculateCandidateWindows(slots, durationHours: 1);
+        var windows = SlidingWindowCalculator.CalculateCandidateWindows(slots, durationHours: 3);
 
-        var window = Assert.Single(windows);
-        Assert.Equal(BaseTime.AddMinutes(45), window.StartUtc);
-        Assert.Equal(BaseTime.AddMinutes(105), window.EndUtc);
-        Assert.Equal(90m, window.AverageCleanEnergyPercent);
+        Assert.Equal(2, windows.Count);
+        Assert.Equal(300.10m / 6m, windows[0].AverageCleanEnergyPercent);
+        Assert.Equal(300.14m / 6m, windows[1].AverageCleanEnergyPercent);
+        Assert.True(windows[1].AverageCleanEnergyPercent > windows[0].AverageCleanEnergyPercent);
     }
 
     [Fact]

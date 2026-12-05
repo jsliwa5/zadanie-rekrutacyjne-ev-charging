@@ -10,6 +10,8 @@ public sealed class EnergyMixQueryService(
     IEnergyMixRepository repository,
     TimeProvider timeProvider) : IEnergyMixQueryService
 {
+    public const int CandidateHorizonHours = 48;
+
     public async Task<CandidateWindowsResult> GetCandidateWindowsAsync(
         int durationHours,
         CancellationToken cancellationToken = default)
@@ -22,7 +24,7 @@ public sealed class EnergyMixQueryService(
         var syncResult = await syncService.EnsureFreshDataAsync(cancellationToken);
 
         var nowUtc = timeProvider.GetUtcNow();
-        var (_, _, horizonEndUtc) = UkCalendar.GetThreeDayWindowUtc(nowUtc);
+        var horizonEndUtc = nowUtc.AddHours(CandidateHorizonHours);
 
         var slots = await repository.GetSlotsAsync(nowUtc, horizonEndUtc, cancellationToken);
         var windows = SlidingWindowCalculator.CalculateCandidateWindows(slots, durationHours);
