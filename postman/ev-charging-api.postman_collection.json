@@ -1,0 +1,857 @@
+{
+  "info": {
+    "name": "Green Energy Chargers API",
+    "description": "Kolekcja Postman dla backendu EvCharging.Api. Zmienne dat (futureStartUtc, pastStartUtc, unalignedStartUtc, calendarFromUtc, calendarToUtc) wyliczają się automatycznie w Pre-request Script kolekcji, a ID utworzonych rezerwacji zapisują się automatycznie.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5017",
+      "type": "string"
+    },
+    {
+      "key": "chargerId",
+      "value": "20000000-0000-0000-0000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "secondChargerId",
+      "value": "20000000-0000-0000-0000-000000000002",
+      "type": "string"
+    },
+    {
+      "key": "userLat",
+      "value": "51.5080",
+      "type": "string"
+    },
+    {
+      "key": "userLng",
+      "value": "-0.1281",
+      "type": "string"
+    },
+    {
+      "key": "reservationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondReservationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rebookedReservationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "futureStartUtc",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pastStartUtc",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "unalignedStartUtc",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "calendarFromUtc",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "calendarToUtc",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const now = new Date();",
+          "const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 12, 0, 0));",
+          "const yesterday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1, 12, 0, 0));",
+          "const unaligned = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 12, 15, 0));",
+          "const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0));",
+          "const horizonEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 3, 0, 0, 0));",
+          "",
+          "pm.collectionVariables.set('futureStartUtc', tomorrow.toISOString());",
+          "pm.collectionVariables.set('pastStartUtc', yesterday.toISOString());",
+          "pm.collectionVariables.set('unalignedStartUtc', unaligned.toISOString());",
+          "pm.collectionVariables.set('calendarFromUtc', todayStart.toISOString());",
+          "pm.collectionVariables.set('calendarToUtc', horizonEnd.toISOString());"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Database is Healthy', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql('Healthy');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Energy Mix",
+      "item": [
+        {
+          "name": "Get 3-Day Energy Mix Forecast",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns 3 forecast days', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.days).to.be.an('array').with.lengthOf(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/energy-mix/forecast",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "energy-mix", "forecast"]
+            }
+          }
+        },
+        {
+          "name": "Get Optimal Charging Window (3h)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Duration is 3h and has clean percent', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.durationHours).to.eql(3);",
+                  "    pm.expect(body.averageCleanEnergyPercent).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/energy-mix/optimal-window?durationHours=3",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "energy-mix", "optimal-window"],
+              "query": [
+                { "key": "durationHours", "value": "3" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Optimal Window - Invalid Duration 7h (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('ErrorCode is validation_failed', () => {",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('validation_failed');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/energy-mix/optimal-window?durationHours=7",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "energy-mix", "optimal-window"],
+              "query": [
+                { "key": "durationHours", "value": "7" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Chargers",
+      "item": [
+        {
+          "name": "List All Chargers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns at least 3 seeded chargers', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an('array');",
+                  "    pm.expect(body.length).to.be.at.least(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chargers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "chargers"]
+            }
+          }
+        },
+        {
+          "name": "List Chargers Sorted By Geolocation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Sorted ascending by distanceKm', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body[0].distanceKm).to.be.a('number');",
+                  "    for (let i = 1; i < body.length; i++) {",
+                  "        pm.expect(body[i].distanceKm).to.be.at.least(body[i - 1].distanceKm);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chargers?userLat={{userLat}}&userLng={{userLng}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "chargers"],
+              "query": [
+                { "key": "userLat", "value": "{{userLat}}" },
+                { "key": "userLng", "value": "{{userLng}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Charger By ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns requested charger', () => {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('chargerId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chargers/{{chargerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "chargers", "{{chargerId}}"]
+            }
+          }
+        },
+        {
+          "name": "List Chargers - Missing userLng (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Validation mentions UserLng', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.property('UserLng');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/chargers?userLat={{userLat}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "chargers"],
+              "query": [
+                { "key": "userLat", "value": "{{userLat}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Reservations - Main Flow",
+      "item": [
+        {
+          "name": "1. Get Recommended Available Slot (With Geolocation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns Available recommendation', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql('Available');",
+                  "    pm.expect(body.recommendation.suggestedCharger.distanceKm).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/recommended-slot?durationHours=2&userLat={{userLat}}&userLng={{userLng}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations", "recommended-slot"],
+              "query": [
+                { "key": "durationHours", "value": "2" },
+                { "key": "userLat", "value": "{{userLat}}" },
+                { "key": "userLng", "value": "{{userLng}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2. Create Reservation (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('reservationId', body.id);",
+                  "    pm.test('Status is Active', () => pm.expect(body.status).to.eql('Active'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": \"{{chargerId}}\",\n  \"startUtc\": \"{{futureStartUtc}}\",\n  \"durationHours\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            }
+          }
+        },
+        {
+          "name": "3. List All Reservations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Contains newly created reservation', () => {",
+                  "    const ids = pm.response.json().map(r => r.id);",
+                  "    pm.expect(ids).to.include(pm.collectionVariables.get('reservationId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            }
+          }
+        },
+        {
+          "name": "4. List Reservations Filtered (Calendar View)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations?chargerId={{chargerId}}&status=Active&fromUtc={{calendarFromUtc}}&toUtc={{calendarToUtc}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"],
+              "query": [
+                { "key": "chargerId", "value": "{{chargerId}}" },
+                { "key": "status", "value": "Active" },
+                { "key": "fromUtc", "value": "{{calendarFromUtc}}" },
+                { "key": "toUtc", "value": "{{calendarToUtc}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5. Get Reservation By ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Matches saved reservationId', () => {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('reservationId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/{{reservationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations", "{{reservationId}}"]
+            }
+          }
+        },
+        {
+          "name": "6. Create Overlapping Reservation Same Charger (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('ErrorCode is reservation_overlap', () => {",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('reservation_overlap');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": \"{{chargerId}}\",\n  \"startUtc\": \"{{futureStartUtc}}\",\n  \"durationHours\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            }
+          }
+        },
+        {
+          "name": "7. Create Same Time On Different Charger (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('secondReservationId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": \"{{secondChargerId}}\",\n  \"startUtc\": \"{{futureStartUtc}}\",\n  \"durationHours\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            }
+          }
+        },
+        {
+          "name": "8. Cancel Reservation (DELETE -> 200 Cancelled)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Status changed to Cancelled', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql('Cancelled');",
+                  "    pm.expect(body.cancelledAtUtc).to.not.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/{{reservationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations", "{{reservationId}}"]
+            }
+          }
+        },
+        {
+          "name": "9. Cancel Already Cancelled Reservation (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('ErrorCode is reservation_cannot_be_cancelled', () => {",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('reservation_cannot_be_cancelled');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/{{reservationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations", "{{reservationId}}"]
+            }
+          }
+        },
+        {
+          "name": "10. Rebook Freed Slot After Cancellation (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('rebookedReservationId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": \"{{chargerId}}\",\n  \"startUtc\": \"{{futureStartUtc}}\",\n  \"durationHours\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            }
+          }
+        },
+        {
+          "name": "11. Cleanup - Cancel Rebooked Reservation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/{{rebookedReservationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations", "{{rebookedReservationId}}"]
+            }
+          }
+        },
+        {
+          "name": "12. Cleanup - Cancel Second Charger Reservation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations/{{secondReservationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations", "{{secondReservationId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Reservations - Validation & Errors",
+      "item": [
+        {
+          "name": "Create Reservation - Duration 7h (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Validation mentions DurationHours', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.property('DurationHours');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": \"{{chargerId}}\",\n  \"startUtc\": \"{{futureStartUtc}}\",\n  \"durationHours\": 7\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            }
+          }
+        },
+        {
+          "name": "Create Reservation - Unaligned Time :15 (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Validation mentions StartUtc', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.property('StartUtc');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": \"{{chargerId}}\",\n  \"startUtc\": \"{{unalignedStartUtc}}\",\n  \"durationHours\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            }
+          }
+        },
+        {
+          "name": "Create Reservation - Past Start Time (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Validation mentions StartUtc', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.property('StartUtc');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": \"{{chargerId}}\",\n  \"startUtc\": \"{{pastStartUtc}}\",\n  \"durationHours\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            }
+          }
+        },
+        {
+          "name": "Create Reservation - Charger Not Found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('ErrorCode is charger_not_found', () => {",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('charger_not_found');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": \"99999999-9999-9999-9999-999999999999\",\n  \"startUtc\": \"{{futureStartUtc}}\",\n  \"durationHours\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"]
+            }
+          }
+        },
+        {
+          "name": "List Reservations - Invalid Status Enum (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Validation mentions Status', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.property('Status');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations?status=999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "reservations"],
+              "query": [
+                { "key": "status", "value": "999" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+
