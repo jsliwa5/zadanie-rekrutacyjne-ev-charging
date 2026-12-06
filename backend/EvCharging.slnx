@@ -1,5 +1,17 @@
 <Solution>
+  <Folder Name="/Docker/">
+    <File Path="Dockerfile" />
+    <File Path=".dockerignore" />
+    <File Path="../compose.local.yml" />
+    <File Path="../.env.example" />
+    <File Path="../frontend/Dockerfile" />
+    <File Path="../frontend/nginx.conf" />
+    <File Path="../frontend/.dockerignore" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="../.gitignore" />
+    <File Path="../postman/ev-charging-api.postman_collection.json" />
+  </Folder>
   <Project Path="src/EvCharging.Api/EvCharging.Api.csproj" />
   <Project Path="tests/EvCharging.Tests/EvCharging.Tests.csproj" />
 </Solution>
-
