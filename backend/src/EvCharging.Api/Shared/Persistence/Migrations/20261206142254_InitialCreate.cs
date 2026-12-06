@@ -11,9 +11,6 @@ namespace EvCharging.Shared.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AlterDatabase()
-                .Annotation("Npgsql:PostgresExtension:btree_gist", ",,");
-
             migrationBuilder.CreateTable(
                 name: "chargers",
                 columns: table => new
@@ -97,15 +94,6 @@ namespace EvCharging.Shared.Persistence.Migrations
                 table: "reservations",
                 columns: new[] { "charger_id", "start_utc", "end_utc" },
                 filter: "status = 'Active'");
-
-            migrationBuilder.Sql("""
-                ALTER TABLE reservations
-                ADD CONSTRAINT ex_reservations_no_overlap
-                EXCLUDE USING gist (
-                    charger_id WITH =,
-                    tstzrange(start_utc, end_utc, '[)') WITH &&
-                ) WHERE (status = 'Active');
-                """);
         }
 
         /// <inheritdoc />
@@ -116,11 +104,6 @@ namespace EvCharging.Shared.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "generation_mix_slots");
-
-            migrationBuilder.Sql("""
-                ALTER TABLE reservations
-                DROP CONSTRAINT IF EXISTS ex_reservations_no_overlap;
-                """);
 
             migrationBuilder.DropTable(
                 name: "reservations");

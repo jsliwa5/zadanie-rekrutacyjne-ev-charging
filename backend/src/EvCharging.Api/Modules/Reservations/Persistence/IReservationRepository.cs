@@ -14,19 +14,13 @@ public interface IReservationRepository
     Task<Reservation?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Reservation?> GetTrackedByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<bool> HasOverlappingActiveAsync(
-        Guid chargerId,
-        DateTimeOffset startUtc,
-        DateTimeOffset endUtc,
-        CancellationToken cancellationToken = default);
-
     Task<IReadOnlyList<Reservation>> GetActiveInRangeAsync(
         IReadOnlyCollection<Guid> chargerIds,
         DateTimeOffset fromUtc,
         DateTimeOffset toUtc,
         CancellationToken cancellationToken = default);
 
-    Task AddAsync(Reservation reservation, CancellationToken cancellationToken = default);
+    Task AddIfNoOverlapAsync(Reservation reservation, CancellationToken cancellationToken = default);
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

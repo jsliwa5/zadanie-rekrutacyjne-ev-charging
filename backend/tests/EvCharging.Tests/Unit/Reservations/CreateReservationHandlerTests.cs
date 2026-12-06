@@ -4,6 +4,7 @@ using EvCharging.Modules.Reservations.Features.Reservations.CreateReservation;
 using EvCharging.Modules.Reservations.Persistence;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace EvCharging.Tests.Unit.Reservations;
 
@@ -34,9 +35,6 @@ public sealed class CreateReservationHandlerTests
 
         _chargerRepository.GetByIdAsync(TestCharger.Id, Arg.Any<CancellationToken>())
             .Returns(TestCharger);
-        _reservationRepository.HasOverlappingActiveAsync(
-                TestCharger.Id, startUtc, startUtc.AddHours(2), Arg.Any<CancellationToken>())
-            .Returns(false);
 
         var response = await CreateSut().HandleAsync(request);
 
@@ -45,27 +43,23 @@ public sealed class CreateReservationHandlerTests
         Assert.Equal(startUtc, response.StartUtc);
         Assert.Equal(startUtc.AddHours(2), response.EndUtc);
         Assert.Equal(ReservationStatus.Active, response.Status);
-        await _reservationRepository.Received(1).AddAsync(
+        await _reservationRepository.Received(1).AddIfNoOverlapAsync(
             Arg.Is<Reservation>(r => r.ChargerId == TestCharger.Id && r.StartUtc == startUtc && r.DurationHours == 2),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task HandleAsync_WhenSlotOverlapsActiveReservation_ThrowsOverlapExceptionAndDoesNotSave()
+    public async Task HandleAsync_WhenSlotOverlapsActiveReservation_ThrowsOverlapException()
     {
         var startUtc = NowUtc.AddHours(2);
         var request = new CreateReservationRequest(TestCharger.Id, startUtc, DurationHours: 2);
 
         _chargerRepository.GetByIdAsync(TestCharger.Id, Arg.Any<CancellationToken>())
             .Returns(TestCharger);
-        _reservationRepository.HasOverlappingActiveAsync(
-                TestCharger.Id, startUtc, startUtc.AddHours(2), Arg.Any<CancellationToken>())
-            .Returns(true);
+        _reservationRepository.AddIfNoOverlapAsync(Arg.Any<Reservation>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ReservationOverlapException(TestCharger.Id, startUtc, startUtc.AddHours(2)));
 
         await Assert.ThrowsAsync<ReservationOverlapException>(() => CreateSut().HandleAsync(request));
-
-        await _reservationRepository.DidNotReceive().AddAsync(
-            Arg.Any<Reservation>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -79,8 +73,7 @@ public sealed class CreateReservationHandlerTests
 
         await Assert.ThrowsAsync<ChargerNotFoundException>(() => CreateSut().HandleAsync(request));
 
-        await _reservationRepository.DidNotReceive().AddAsync(
+        await _reservationRepository.DidNotReceive().AddIfNoOverlapAsync(
             Arg.Any<Reservation>(), Arg.Any<CancellationToken>());
     }
 }
-

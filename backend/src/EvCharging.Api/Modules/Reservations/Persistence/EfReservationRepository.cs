@@ -2,7 +2,6 @@ using EvCharging.Modules.Reservations.Entities;
 using EvCharging.Modules.Reservations.Exceptions;
 using EvCharging.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace EvCharging.Modules.Reservations.Persistence;
 
@@ -58,25 +57,6 @@ public sealed class EfReservationRepository(AppDbContext dbContext) : IReservati
             .Include(r => r.Charger)
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
 
-    public Task<bool> HasOverlappingActiveAsync(
-        Guid chargerId,
-        DateTimeOffset startUtc,
-        DateTimeOffset endUtc,
-        CancellationToken cancellationToken = default)
-    {
-        var start = startUtc.ToUniversalTime();
-        var end = endUtc.ToUniversalTime();
-
-        return dbContext.Reservations
-            .AsNoTracking()
-            .AnyAsync(r =>
-                r.ChargerId == chargerId &&
-                r.Status == ReservationStatus.Active &&
-                r.StartUtc < end &&
-                r.EndUtc > start,
-                cancellationToken);
-    }
-
     public async Task<IReadOnlyList<Reservation>> GetActiveInRangeAsync(
         IReadOnlyCollection<Guid> chargerIds,
         DateTimeOffset fromUtc,
@@ -101,18 +81,33 @@ public sealed class EfReservationRepository(AppDbContext dbContext) : IReservati
             .ToListAsync(cancellationToken);
     }
 
-    public async Task AddAsync(Reservation reservation, CancellationToken cancellationToken = default)
+    public async Task AddIfNoOverlapAsync(Reservation reservation, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            dbContext.Reservations.Add(reservation);
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.ExclusionViolation })
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        // Lock the target charger row for the duration of this transaction so concurrent
+        // reservations on the same charger serialize cleanly without race conditions.
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT id FROM chargers WHERE id = {reservation.ChargerId} FOR UPDATE",
+            cancellationToken);
+
+        var hasOverlap = await dbContext.Reservations
+            .AsNoTracking()
+            .AnyAsync(r =>
+                r.ChargerId == reservation.ChargerId &&
+                r.Status == ReservationStatus.Active &&
+                r.StartUtc < reservation.EndUtc &&
+                r.EndUtc > reservation.StartUtc,
+                cancellationToken);
+
+        if (hasOverlap)
         {
             throw new ReservationOverlapException(reservation.ChargerId, reservation.StartUtc, reservation.EndUtc);
         }
+
+        dbContext.Reservations.Add(reservation);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>

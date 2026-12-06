@@ -22,13 +22,7 @@ public sealed class CreateReservationHandler(
         var charger = await chargerRepository.GetByIdAsync(request.ChargerId, cancellationToken)
             ?? throw new ChargerNotFoundException(request.ChargerId);
 
-        if (await reservationRepository.HasOverlappingActiveAsync(
-                charger.Id, reservation.StartUtc, reservation.EndUtc, cancellationToken))
-        {
-            throw new ReservationOverlapException(charger.Id, reservation.StartUtc, reservation.EndUtc);
-        }
-
-        await reservationRepository.AddAsync(reservation, cancellationToken);
+        await reservationRepository.AddIfNoOverlapAsync(reservation, cancellationToken);
 
         return ReservationResponse.FromEntity(reservation, charger);
     }
