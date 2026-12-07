@@ -1,7 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
 import { Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { httpClient } from './api/httpClient';
 import { Card } from './components/ui/Card';
 import { DurationSelector } from './components/ui/DurationSelector';
 import { EnergyMixSection } from './features/energy-mix/EnergyMixSection';
@@ -19,10 +17,6 @@ import {
   utcIsoToLocalDateAndTime,
 } from './lib/dateTime';
 
-interface HealthResponse {
-  status: string;
-}
-
 export function App() {
   const [durationHours, setDurationHours] = useState(2);
   const [userLocation, setUserLocation] = useState<GeoLocation | null>(null);
@@ -31,21 +25,9 @@ export function App() {
   const [reservationDraft, setReservationDraft] = useState<ReservationFormDraft | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
 
-  const healthQuery = useQuery({
-    queryKey: ['health'],
-    queryFn: async () => {
-      const { data } = await httpClient.get<HealthResponse>('/health');
-      return data;
-    },
-    staleTime: 60_000,
-    retry: false,
-  });
-
   // Shares query cache with RecommendedSlotCard to highlight the recommended charger on the map.
   const recommendedQuery = useRecommendedSlot(durationHours, userLocation);
   const recommendedChargerId = recommendedQuery.data?.recommendation?.suggestedCharger.id ?? null;
-
-  const isApiOnline = healthQuery.data?.status === 'Healthy';
 
   const scrollToReservations = () => {
     document.getElementById('reservations')?.scrollIntoView({ behavior: 'smooth' });
@@ -117,26 +99,6 @@ export function App() {
             <a href="#reservations" className="hover:text-blue-700">
               Rezerwacje
             </a>
-            <span
-              className={`inline-flex items-center gap-1.5 border px-2 py-0.5 text-xs font-medium ${
-                healthQuery.isPending
-                  ? 'border-slate-200 bg-slate-50 text-slate-600'
-                  : isApiOnline
-                    ? 'border-blue-200 bg-blue-50 text-blue-800'
-                    : 'border-red-200 bg-red-50 text-red-800'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 ${
-                  healthQuery.isPending
-                    ? 'bg-slate-400'
-                    : isApiOnline
-                      ? 'bg-blue-600'
-                      : 'bg-red-600'
-                }`}
-              />
-              {healthQuery.isPending ? 'API...' : isApiOnline ? 'API online' : 'API offline'}
-            </span>
           </nav>
         </div>
       </header>
