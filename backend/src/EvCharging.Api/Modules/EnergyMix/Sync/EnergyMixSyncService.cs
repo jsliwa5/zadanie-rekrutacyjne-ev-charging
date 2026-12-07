@@ -13,12 +13,13 @@ public sealed class EnergyMixSyncService(
     IOptions<CarbonIntensityOptions> options,
     ILogger<EnergyMixSyncService> logger) : IEnergyMixSyncService
 {
+    private const long SettlementPeriodSeconds = 30 * 60;
+
     public async Task<EnergyMixSyncResult> EnsureFreshDataAsync(CancellationToken cancellationToken = default)
     {
-        var cacheTtl = TimeSpan.FromMinutes(Math.Max(1, options.Value.CacheTtlMinutes));
         var failureCooldown = TimeSpan.FromMinutes(Math.Max(0, options.Value.FailureCooldownMinutes));
 
-        var fastPath = await TryResolveFromCacheAsync(cacheTtl, failureCooldown, cancellationToken);
+        var fastPath = await TryResolveFromCacheAsync(failureCooldown, cancellationToken);
         if (fastPath is not null)
         {
             return fastPath;
@@ -27,7 +28,7 @@ public sealed class EnergyMixSyncService(
         await syncLock.Semaphore.WaitAsync(cancellationToken);
         try
         {
-            var doubleCheck = await TryResolveFromCacheAsync(cacheTtl, failureCooldown, cancellationToken);
+            var doubleCheck = await TryResolveFromCacheAsync(failureCooldown, cancellationToken);
             if (doubleCheck is not null)
             {
                 return doubleCheck;
@@ -85,15 +86,14 @@ public sealed class EnergyMixSyncService(
     }
 
     private async Task<EnergyMixSyncResult?> TryResolveFromCacheAsync(
-        TimeSpan cacheTtl,
         TimeSpan failureCooldown,
         CancellationToken cancellationToken)
     {
         var nowUtc = timeProvider.GetUtcNow();
-        var (todayUk, todayStartUtc, horizonEndUtc) = UkCalendar.GetThreeDayWindowUtc(nowUtc);
+        var (_, todayStartUtc, horizonEndUtc) = UkCalendar.GetThreeDayWindowUtc(nowUtc);
         var syncState = await repository.GetSyncStateAsync(cancellationToken);
 
-        if (IsFresh(syncState, nowUtc, todayUk, cacheTtl) &&
+        if (IsFresh(syncState, nowUtc) &&
             await repository.HasSlotsInRangeAsync(todayStartUtc, horizonEndUtc, cancellationToken))
         {
             return new EnergyMixSyncResult(IsStale: false, syncState!.LastSuccessfulSyncUtc);
@@ -112,14 +112,11 @@ public sealed class EnergyMixSyncService(
         return null;
     }
 
-    private static bool IsFresh(
-        EnergyMixSyncState? syncState,
-        DateTimeOffset nowUtc,
-        DateOnly todayUk,
-        TimeSpan cacheTtl) =>
+    private static bool IsFresh(EnergyMixSyncState? syncState, DateTimeOffset nowUtc) =>
         syncState?.LastSuccessfulSyncUtc is { } lastSync &&
-        nowUtc - lastSync < cacheTtl &&
-        UkCalendar.GetUkDate(lastSync) == todayUk;
+        lastSync <= nowUtc &&
+        lastSync.ToUnixTimeSeconds() / SettlementPeriodSeconds ==
+        nowUtc.ToUnixTimeSeconds() / SettlementPeriodSeconds;
 
     private static bool IsInFailureCooldown(
         EnergyMixSyncState? syncState,

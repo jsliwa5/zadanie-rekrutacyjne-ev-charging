@@ -17,7 +17,7 @@ public sealed class EnergyMixSyncServiceTests : IDisposable
     private readonly EnergyMixSyncLock _syncLock = new();
     private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 12, 4, 14, 0, 0, TimeSpan.Zero));
 
-    private EnergyMixSyncService CreateSut(int cacheTtlMinutes = 30, int failureCooldownMinutes = 2) =>
+    private EnergyMixSyncService CreateSut(int failureCooldownMinutes = 2) =>
         new(
             _repository,
             _client,
@@ -25,15 +25,16 @@ public sealed class EnergyMixSyncServiceTests : IDisposable
             _timeProvider,
             Options.Create(new CarbonIntensityOptions
             {
-                CacheTtlMinutes = cacheTtlMinutes,
                 FailureCooldownMinutes = failureCooldownMinutes
             }),
             NullLogger<EnergyMixSyncService>.Instance);
 
     [Fact]
-    public async Task EnsureFreshDataAsync_WhenCacheIsFreshSameUkDayAndHasSlots_DoesNotCallApi()
+    public async Task EnsureFreshDataAsync_WhenCacheIsFreshInSameHalfHourSlotAndHasSlots_DoesNotCallApi()
     {
-        var lastSync = _timeProvider.GetUtcNow().AddMinutes(-10);
+        _timeProvider.SetUtcNow(new DateTimeOffset(2026, 12, 4, 14, 20, 0, TimeSpan.Zero));
+        var lastSync = new DateTimeOffset(2026, 12, 4, 14, 5, 0, TimeSpan.Zero);
+
         _repository.GetSyncStateAsync(Arg.Any<CancellationToken>())
             .Returns(new EnergyMixSyncState { LastSuccessfulSyncUtc = lastSync, LastAttemptUtc = lastSync });
         _repository.HasSlotsInRangeAsync(Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
@@ -45,6 +46,31 @@ public sealed class EnergyMixSyncServiceTests : IDisposable
         Assert.Equal(lastSync, result.LastSyncedAtUtc);
         await _client.DidNotReceive().GetGenerationMixAsync(
             Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnsureFreshDataAsync_WhenHalfHourBoundaryPassed_RefreshesEvenIfLessThan30MinutesElapsed()
+    {
+        // Last sync at 14:29Z; now is 14:30Z -> new 30-min settlement period, must refresh immediately.
+        var lastSync = new DateTimeOffset(2026, 12, 4, 14, 29, 0, TimeSpan.Zero);
+        var nowUtc = new DateTimeOffset(2026, 12, 4, 14, 30, 0, TimeSpan.Zero);
+        _timeProvider.SetUtcNow(nowUtc);
+
+        var todayMidnightUtc = new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero);
+        var horizonEndUtc = new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.Zero);
+
+        _repository.GetSyncStateAsync(Arg.Any<CancellationToken>())
+            .Returns(new EnergyMixSyncState { LastSuccessfulSyncUtc = lastSync, LastAttemptUtc = lastSync });
+        _repository.HasSlotsInRangeAsync(todayMidnightUtc, horizonEndUtc, Arg.Any<CancellationToken>())
+            .Returns(true);
+        _client.GetGenerationMixAsync(todayMidnightUtc, horizonEndUtc, Arg.Any<CancellationToken>())
+            .Returns([CreateSlot(nowUtc, 65m)]);
+
+        var result = await CreateSut().EnsureFreshDataAsync();
+
+        Assert.False(result.IsStale);
+        Assert.Equal(nowUtc, result.LastSyncedAtUtc);
+        await _client.Received(1).GetGenerationMixAsync(todayMidnightUtc, horizonEndUtc, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -87,30 +113,6 @@ public sealed class EnergyMixSyncServiceTests : IDisposable
         Assert.Equal(2, savedSlots!.Count);
         Assert.DoesNotContain(savedSlots, s => s.FromUtc < todayMidnightUtc);
         Assert.Contains(savedSlots, s => s.FromUtc == todayMidnightUtc);
-    }
-
-    [Fact]
-    public async Task EnsureFreshDataAsync_AfterUkMidnight_ForcesRefreshEvenWhenWithinCacheTtl()
-    {
-        // Last sync was at 23:50Z; now is 00:05Z (only 15 min elapsed < 30 min TTL, but new UK calendar day)
-        var lastSync = new DateTimeOffset(2026, 12, 4, 23, 50, 0, TimeSpan.Zero);
-        _timeProvider.SetUtcNow(new DateTimeOffset(2026, 12, 5, 0, 5, 0, TimeSpan.Zero));
-
-        var newDayMidnightUtc = new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero);
-        var newHorizonEndUtc = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
-
-        _repository.GetSyncStateAsync(Arg.Any<CancellationToken>())
-            .Returns(new EnergyMixSyncState { LastSuccessfulSyncUtc = lastSync, LastAttemptUtc = lastSync });
-        _repository.HasSlotsInRangeAsync(newDayMidnightUtc, newHorizonEndUtc, Arg.Any<CancellationToken>())
-            .Returns(true);
-        _client.GetGenerationMixAsync(newDayMidnightUtc, newHorizonEndUtc, Arg.Any<CancellationToken>())
-            .Returns([CreateSlot(newDayMidnightUtc, 60m)]);
-
-        var result = await CreateSut().EnsureFreshDataAsync();
-
-        Assert.False(result.IsStale);
-        Assert.Equal(_timeProvider.GetUtcNow(), result.LastSyncedAtUtc);
-        await _client.Received(1).GetGenerationMixAsync(newDayMidnightUtc, newHorizonEndUtc, Arg.Any<CancellationToken>());
     }
 
     [Fact]
