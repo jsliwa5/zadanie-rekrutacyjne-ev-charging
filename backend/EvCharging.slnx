@@ -9,6 +9,7 @@
     <File Path="../frontend/.dockerignore" />
   </Folder>
   <Folder Name="/Solution Items/">
+    <File Path="../README.md" />
     <File Path="../.gitignore" />
     <File Path="../postman/ev-charging-api.postman_collection.json" />
   </Folder>
